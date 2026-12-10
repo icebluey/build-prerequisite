@@ -456,31 +456,30 @@ sleep 1
 # Generating hardening options
 rm -f etc/ssh/ssh-hardening-options.txt
 
+# Ciphers
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "Ciphers $(./usr/bin/ssh -Q cipher | grep -iE '256.*gcm|gcm.*256|chacha' | paste -sd','),$(./usr/bin/ssh -Q cipher | grep -ivE 'gcm|chacha|cbc' | grep '256' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "Ciphers $(./usr/bin/ssh -Q cipher | grep -iE '256.*gcm|gcm.*256' | paste -sd','),$(./usr/bin/ssh -Q cipher | grep -i ctr | grep '256' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q Ciphers | awk 'BEGIN{printf "Ciphers "} /^aes256-gcm/ {a[$0]=1} /^chacha20-poly1305/ {b[$0]=1} /^aes256-ctr$/ {c[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# MACs
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-echo "MACs $(./usr/bin/ssh -Q mac | grep -i 'hmac-sha[23]' | grep -E '256|512' | grep '[0-9]$' | sort -r | paste -sd','),$(./usr/bin/ssh -Q mac | grep -i 'hmac-sha[23]' | grep -E '256|512' | grep '\@' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q MACs | awk 'BEGIN{printf "MACs "} /^hmac-sha2-/ {a[$0]=1} END{for(n=512;n>=256;n-=128) for(i in a) if(i~("-" n "-etm@")) s=s (s?",":"") i; for(n=512;n>=256;n-=128) for(i in a) if(i~("-" n "$")) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# KexAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "KexAlgorithms $(./usr/bin/ssh -Q kex | grep -iE '25519|448' | grep -iv '\@' | sort -r | paste -sd','),$(./usr/bin/ssh -Q kex | grep -i 'ecdh-sha[23]-nistp5' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "KexAlgorithms $(./usr/bin/ssh -Q kex | grep -iE '25519|448' | grep -iv '\@' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} /curve25519/ && !/@/ {d[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; for(i in d) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# PubkeyAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | awk 'BEGIN{printf "PubkeyAcceptedAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
 
+# HostKeyAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q HostKeyAlgorithms | awk 'BEGIN{printf "HostKeyAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
 
+# HostbasedAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | awk 'BEGIN{printf "HostbasedAcceptedAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
+
 ############################################################################
 
 sleep 1
