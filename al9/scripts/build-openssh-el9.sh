@@ -283,7 +283,7 @@ _build_openssl41() {
     --prefix=/usr \
     --libdir=/usr/lib64 \
     --openssldir=/etc/pki/tls \
-    enable-zlib enable-zstd enable-brotli \
+    enable-zlib no-zstd no-brotli \
     enable-argon2 enable-tls1_3 threads \
     enable-camellia enable-seed \
     enable-rfc3779 enable-sctp enable-cms \
@@ -350,8 +350,8 @@ _build_fido2() {
 
 rm -fr /usr/lib64/openssh/private
 _build_zlib
-_build_brotli
-_build_zstd
+#_build_brotli
+#_build_zstd
 _build_libedit
 _build_openssl41
 _build_fido2
