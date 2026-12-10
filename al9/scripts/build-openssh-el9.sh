@@ -191,7 +191,7 @@ _build_libedit() {
     rm -f libedit-*.tar*
     cd libedit-*
     sed -i "s/lncurses/ltinfo/" configure
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
     ./configure \
     --build=x86_64-linux-gnu \
     --host=x86_64-linux-gnu \
