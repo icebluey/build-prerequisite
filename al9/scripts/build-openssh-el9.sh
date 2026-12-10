@@ -219,54 +219,6 @@ _build_libedit() {
     /sbin/ldconfig
 }
 
-_build_openssl33() {
-    set -e
-    _tmp_dir="$(mktemp -d)"
-    cd "${_tmp_dir}"
-    _openssl33_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-3\.3\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-3\.3\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
-    wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl33_ver}/openssl-${_openssl33_ver}.tar.gz
-    tar -xof openssl-*.tar*
-    sleep 1
-    rm -f openssl-*.tar*
-    cd openssl-*
-    sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
-    HASHBANGPERL=/usr/bin/perl
-    ./Configure \
-    --prefix=/usr \
-    --libdir=/usr/lib64 \
-    --openssldir=/etc/pki/tls \
-    enable-zlib enable-zstd enable-brotli \
-    enable-argon2 enable-tls1_3 threads \
-    enable-camellia enable-seed \
-    enable-rfc3779 enable-sctp enable-cms \
-    enable-ec enable-ecdh enable-ecdsa \
-    enable-ec_nistp_64_gcc_128 \
-    enable-poly1305 enable-ktls enable-quic \
-    enable-md2 enable-rc5 \
-    no-mdc2 no-ec2m \
-    no-sm2 no-sm2-precomp no-sm3 no-sm4 \
-    shared linux-x86_64 '-DDEVRANDOM="\"/dev/urandom\""'
-    perl configdata.pm --dump
-    make -j$(nproc --all) all
-    rm -fr /tmp/openssl33
-    make DESTDIR=/tmp/openssl33 install_sw
-    cd /tmp/openssl33
-    sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
-    _strip_files
-    install -m 0755 -d "${_private_dir}"
-    cp -af usr/lib64/*.so* "${_private_dir}"/
-    rm -fr /usr/include/openssl
-    rm -fr /usr/include/x86_64-linux-gnu/openssl
-    sleep 2
-    /bin/cp -afr * /
-    sleep 2
-    cd /tmp
-    rm -fr "${_tmp_dir}"
-    rm -fr /tmp/openssl33
-    /sbin/ldconfig
-}
-
 _build_openssl35() {
     set -e
     _tmp_dir="$(mktemp -d)"
@@ -278,7 +230,7 @@ _build_openssl35() {
     rm -f openssl-*.tar*
     cd openssl-*
     sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
-    LDFLAGS=''; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    LDFLAGS=''; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
     HASHBANGPERL=/usr/bin/perl
     ./Configure \
     --prefix=/usr \
@@ -312,6 +264,52 @@ _build_openssl35() {
     cd /tmp
     rm -fr "${_tmp_dir}"
     rm -fr /tmp/openssl35
+    /sbin/ldconfig
+}
+
+_build_openssl41() {
+    set -euo pipefail
+    local _tmp_dir="$(mktemp -d)"
+    cd "${_tmp_dir}"
+    _openssl41_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-4\.1\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-4\.1\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
+    wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz
+    tar -xof openssl-*.tar*
+    rm -f openssl-*.tar*
+    cd openssl-*
+    sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
+    LDFLAGS=''; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    HASHBANGPERL=/usr/bin/perl
+    ./Configure \
+    --prefix=/usr \
+    --libdir=/usr/lib64 \
+    --openssldir=/etc/pki/tls \
+    enable-zlib enable-zstd enable-brotli \
+    enable-argon2 enable-tls1_3 threads \
+    enable-camellia enable-seed \
+    enable-rfc3779 enable-sctp enable-cms \
+    enable-dsa enable-ec enable-ec2m enable-ech enable-ecx \
+    enable-ec_nistp_64_gcc_128 \
+    enable-poly1305 enable-quic \
+    enable-ml-kem enable-ml-dsa enable-slh-dsa \
+    enable-md2 enable-rc5 \
+    no-mdc2 no-ec2m no-ktls \
+    no-sm2 no-sm2-precomp no-sm3 no-sm4 \
+    shared linux-x86_64 '-DDEVRANDOM="\"/dev/urandom\""'
+    perl configdata.pm --dump
+    make -j$(nproc --all) all
+    rm -fr /tmp/openssl41
+    make DESTDIR=/tmp/openssl41 install_sw
+    cd /tmp/openssl41
+    sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
+    _strip_files
+    install -m 0755 -d "${_private_dir}"
+    cp -af usr/lib64/*.so* "${_private_dir}"/
+    rm -fr /usr/include/openssl
+    rm -fr /usr/include/x86_64-linux-gnu/openssl
+    /bin/cp -afr * /
+    cd /tmp
+    rm -fr "${_tmp_dir}"
+    rm -fr /tmp/openssl41
     /sbin/ldconfig
 }
 
@@ -355,8 +353,8 @@ _build_zlib
 _build_brotli
 _build_zstd
 _build_libedit
-#_build_openssl33
-_build_openssl35
+#_build_openssl35
+_build_openssl41
 _build_fido2
 
 LDFLAGS=''
@@ -365,7 +363,9 @@ export LDFLAGS
 
 _tmp_dir="$(mktemp -d)"
 cd "${_tmp_dir}"
-git clone "git://anongit.mindrot.org/openssh.git"
+cd "${_tmp_dir}"
+#git clone "git://anongit.mindrot.org/openssh.git"
+git clone "https://github.com/openssh/openssh-portable.git" openssh
 cd openssh
 _ver=$(grep -i '#define SSH_VERSION' version.h | head -1 | awk '{print $NF}' | sed 's/"//g' | sed 's/OpenSSH_//g')
 _port=$(grep -i '#define SSH_PORTABLE' version.h | head -1 | awk '{print $NF}' | sed 's/"//g')
