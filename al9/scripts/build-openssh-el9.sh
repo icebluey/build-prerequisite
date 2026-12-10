@@ -353,7 +353,6 @@ _build_zlib
 _build_brotli
 _build_zstd
 _build_libedit
-#_build_openssl35
 _build_openssl41
 _build_fido2
 
