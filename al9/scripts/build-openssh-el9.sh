@@ -415,7 +415,6 @@ sed 's|^#PermitRootLogin .*|PermitRootLogin prohibit-password|' -i sshd_config
 --sysconfdir=/etc/ssh \
 --libexecdir=/usr/libexec/openssh \
 --with-pid-dir=/run \
---with-ssl-engine \
 --with-pam \
 --with-libedit=/usr \
 --with-zlib \
@@ -443,8 +442,12 @@ sed -e 's|^#PubkeyAuthentication |PubkeyAuthentication |g' -e 's|^PubkeyAuthenti
 sed -e 's|^#PermitEmptyPasswords |PermitEmptyPasswords |g' -e 's|^PermitEmptyPasswords .*|PermitEmptyPasswords no|g' -i etc/ssh/sshd_config
 sed 's|^#PasswordAuthentication .*|#PasswordAuthentication no|g' -i etc/ssh/sshd_config
 sed 's|^#KbdInteractiveAuthentication .*|#KbdInteractiveAuthentication no|g' -i etc/ssh/sshd_config
+
 sed 's@^#HostKey /etc/ssh/ssh_host_@HostKey /etc/ssh/ssh_host_@g' -i etc/ssh/sshd_config
 sed 's|^HostKey /etc/ssh/ssh_host_dsa_|#&|g' -i etc/ssh/sshd_config
+grep -Eq '^[[:space:]]*HostKey[[:space:]]+/etc/ssh/ssh_host_mldsa44_ed25519_key([[:space:]]|$)' etc/ssh/sshd_config || sed -i '\|^[[:space:]]*HostKey[[:space:]]*/etc/ssh/ssh_host_ed25519_key[[:space:]]*$|a\HostKey /etc/ssh/ssh_host_mldsa44_ed25519_key' etc/ssh/sshd_config
+grep -Eq '^[[:space:]]*HostKey[[:space:]]+/etc/ssh/ssh_host_mldsa87_p384_key([[:space:]]|$)' etc/ssh/sshd_config || sed -i '\|^[[:space:]]*HostKey[[:space:]]*/etc/ssh/ssh_host_mldsa44_ed25519_key[[:space:]]*$|a\HostKey /etc/ssh/ssh_host_mldsa87_p384_key' etc/ssh/sshd_config
+
 sed 's|^Ciphers |#Ciphers |g' -i etc/ssh/sshd_config
 sed 's|^MACs |#MACs |g' -i etc/ssh/sshd_config
 sed 's|^KexAlgorithms |#KexAlgorithms |g' -i etc/ssh/sshd_config
@@ -581,11 +584,13 @@ sleep 1
 [[ -d /var/empty/sshd ]] || (install -m 0711 -d /var/empty/sshd && chown root:root /var/empty/sshd)
 
 rm -fr /etc/ssh/ssh_host_*
+
 /usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f /etc/ssh/ssh_host_rsa_key -N "" -C ""
-#/usr/bin/ssh-keygen -q -a 200 -t dsa -E sha512 -f /etc/ssh/ssh_host_dsa_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f /etc/ssh/ssh_host_ecdsa_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f /etc/ssh/ssh_host_ed25519_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f /etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+/usr/bin/ssh-keygen -q -a 200 -t mldsa87-p384 -E sha512 -f /etc/ssh/ssh_host_mldsa87_p384_key -N "" -C ""
+
 rm -fr /lib/systemd/system/ssh.service
 rm -fr /lib/systemd/system/sshd.service
 rm -fr /lib/systemd/system/ssh*.service
@@ -598,11 +603,11 @@ sleep 1
 /bin/systemctl daemon-reload >/dev/null 2>&1 || : 
 ' > etc/ssh/.install.txt
 
-usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f etc/ssh/ssh_host_rsa_key -N "" -C ""
-#usr/bin/ssh-keygen -q -a 200 -t dsa -E sha512 -f etc/ssh/ssh_host_dsa_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f etc/ssh/ssh_host_ecdsa_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f etc/ssh/ssh_host_ed25519_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f etc/ssh/ssh_host_rsa_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f etc/ssh/ssh_host_ecdsa_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f etc/ssh/ssh_host_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t mldsa87-p384 -E sha512 -f etc/ssh/ssh_host_mldsa87_p384_key -N "" -C ""
 
 if [[ -d usr/sbin ]]; then
     find usr/sbin/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\):[  ]*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --force-rpath --add-rpath '$ORIGIN/../lib64/openssh/private' '{}'
