@@ -454,7 +454,12 @@ sed 's|^KexAlgorithms |#KexAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^PubkeyAcceptedAlgorithms |#PubkeyAcceptedAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^HostKeyAlgorithms |#HostKeyAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^HostbasedAcceptedAlgorithms |#HostbasedAcceptedAlgorithms |g' -i etc/ssh/sshd_config
+
+sed 's|^Subsystem[ \t]*sftp|#&|g' -i etc/ssh/sshd_config
+sed '/^#Subsystem.*sftp/aSubsystem\tsftp\tinternal-sftp' -i etc/ssh/sshd_config
 sleep 1
+cp -pf etc/ssh/sshd_config etc/ssh/sshd_config.default
+
 ############################################################################
 # Generating hardening options
 rm -f etc/ssh/ssh-hardening-options.txt
@@ -492,11 +497,7 @@ awk '$5 >= 3071' etc/ssh/moduli.orig > etc/ssh/moduli
 sleep 1
 rm -f etc/ssh/moduli.orig
 chmod 0644 etc/ssh/moduli
-sed 's|^Subsystem[ \t]*sftp|#&|g' -i etc/ssh/sshd_config
-sleep 1
-sed '/^#Subsystem.*sftp/aSubsystem\tsftp\tinternal-sftp' -i etc/ssh/sshd_config
-sleep 1
-cp -pf etc/ssh/sshd_config etc/ssh/sshd_config.default
+
 ln -svf ssh usr/bin/slogin
 find -L usr/share/man/ -type l -exec rm -f '{}' \;
 find usr/share/man/ -type f -iname '*.[1-9]' -exec gzip -f -9 '{}' \;
