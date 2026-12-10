@@ -290,6 +290,62 @@ _build_openssl35() {
     /sbin/ldconfig
 }
 
+_build_openssl41() {
+    set -euo pipefail
+    local _tmp_dir="$(mktemp -d)"
+    cd "${_tmp_dir}"
+    _openssl41_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-4\.1\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-4\.1\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
+    wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz
+    tar -xof openssl-*.tar*
+    rm -f openssl-*.tar*
+    cd openssl-*
+    # Only for debian/ubuntu
+    sed '/define X509_CERT_FILE .*OPENSSLDIR "/s|"/cert.pem"|"/certs/ca-certificates.crt"|g' -i include/internal/cryptlib.h
+    sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
+    LDFLAGS=''; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    HASHBANGPERL=/usr/bin/perl
+    ./Configure \
+    --prefix=/usr \
+    --libdir=/usr/lib/x86_64-linux-gnu \
+    --openssldir=/etc/ssl \
+    enable-zlib enable-zstd enable-brotli \
+    enable-argon2 enable-tls1_3 threads \
+    enable-camellia enable-seed \
+    enable-rfc3779 enable-sctp enable-cms \
+    enable-dsa enable-ec enable-ec2m enable-ech enable-ecx \
+    enable-ec_nistp_64_gcc_128 \
+    enable-poly1305 enable-quic \
+    enable-ml-kem enable-ml-dsa enable-slh-dsa \
+    enable-md2 enable-rc5 \
+    no-mdc2 no-ec2m no-ktls \
+    no-sm2 no-sm2-precomp no-sm3 no-sm4 \
+    shared linux-x86_64 '-DDEVRANDOM="\"/dev/urandom\""'
+    perl configdata.pm --dump
+    make -j$(nproc --all) all
+    rm -fr /tmp/openssl41
+    make DESTDIR=/tmp/openssl41 install_sw
+    cd /tmp/openssl41
+    # Only for debian/ubuntu
+    mkdir -p usr/include/x86_64-linux-gnu/openssl
+    chmod 0755 usr/include/x86_64-linux-gnu/openssl
+    install -c -m 0644 usr/include/openssl/opensslconf.h usr/include/x86_64-linux-gnu/openssl/
+    sed 's|http://|https://|g' -i usr/lib/x86_64-linux-gnu/pkgconfig/*.pc
+    _strip_files
+    install -m 0755 -d "${_private_dir}"
+    cp -af usr/lib/x86_64-linux-gnu/*.so* "${_private_dir}"/
+    rm -fr /usr/include/openssl
+    rm -fr /usr/include/x86_64-linux-gnu/openssl
+    rm -fr /usr/local/openssl-1.1.1
+    rm -f /etc/ld.so.conf.d/openssl-1.1.1.conf
+    sleep 2
+    /bin/cp -afr * /
+    sleep 2
+    cd /tmp
+    rm -fr "${_tmp_dir}"
+    rm -fr /tmp/openssl41
+    /sbin/ldconfig
+}
+
 _install_fido2 () {
     set -e
     _tmp_dir="$(mktemp -d)"
@@ -329,8 +385,8 @@ rm -fr /usr/lib/x86_64-linux-gnu/openssh/private
 _build_zlib
 _build_brotli
 _build_zstd
-#_build_openssl33
-_build_openssl35
+#_build_openssl35
+_build_openssl41
 _install_fido2
 
 LDFLAGS=''
@@ -340,7 +396,8 @@ export LDFLAGS
 
 _tmp_dir="$(mktemp -d)"
 cd "${_tmp_dir}"
-git clone "git://anongit.mindrot.org/openssh.git"
+#git clone "git://anongit.mindrot.org/openssh.git"
+git clone "https://github.com/openssh/openssh-portable.git" openssh
 cd openssh
 _ver=$(grep -i '#define SSH_VERSION' version.h | head -1 | awk '{print $NF}' | sed 's/"//g' | sed 's/OpenSSH_//g')
 _port=$(grep -i '#define SSH_PORTABLE' version.h | head -1 | awk '{print $NF}' | sed 's/"//g')
@@ -387,7 +444,6 @@ sed 's|^#PermitRootLogin .*|PermitRootLogin prohibit-password|' -i sshd_config
 --sysconfdir=/etc/ssh \
 --libexecdir=/usr/lib/openssh \
 --with-pid-dir=/var/run \
---with-ssl-engine \
 --with-pam \
 --with-libedit=/usr \
 --with-zlib \
@@ -417,44 +473,52 @@ sed -e 's|^#PubkeyAuthentication |PubkeyAuthentication |g' -e 's|^PubkeyAuthenti
 sed -e 's|^#PermitEmptyPasswords |PermitEmptyPasswords |g' -e 's|^PermitEmptyPasswords .*|PermitEmptyPasswords no|g' -i etc/ssh/sshd_config
 sed 's|^#PasswordAuthentication .*|#PasswordAuthentication no|g' -i etc/ssh/sshd_config
 sed 's|^#KbdInteractiveAuthentication .*|#KbdInteractiveAuthentication no|g' -i etc/ssh/sshd_config
+
 sed 's@^#HostKey /etc/ssh/ssh_host_@HostKey /etc/ssh/ssh_host_@g' -i etc/ssh/sshd_config
 sed 's|^HostKey /etc/ssh/ssh_host_dsa_|#&|g' -i etc/ssh/sshd_config
+grep -Eq '^[[:space:]]*HostKey[[:space:]]+/etc/ssh/ssh_host_mldsa44_ed25519_key([[:space:]]|$)' etc/ssh/sshd_config || sed -i '\|^[[:space:]]*HostKey[[:space:]]*/etc/ssh/ssh_host_ed25519_key[[:space:]]*$|a\HostKey /etc/ssh/ssh_host_mldsa44_ed25519_key' etc/ssh/sshd_config
+grep -Eq '^[[:space:]]*HostKey[[:space:]]+/etc/ssh/ssh_host_mldsa87_p384_key([[:space:]]|$)' etc/ssh/sshd_config || sed -i '\|^[[:space:]]*HostKey[[:space:]]*/etc/ssh/ssh_host_mldsa44_ed25519_key[[:space:]]*$|a\HostKey /etc/ssh/ssh_host_mldsa87_p384_key' etc/ssh/sshd_config
+
 sed 's|^Ciphers |#Ciphers |g' -i etc/ssh/sshd_config
 sed 's|^MACs |#MACs |g' -i etc/ssh/sshd_config
 sed 's|^KexAlgorithms |#KexAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^PubkeyAcceptedAlgorithms |#PubkeyAcceptedAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^HostKeyAlgorithms |#HostKeyAlgorithms |g' -i etc/ssh/sshd_config
 sed 's|^HostbasedAcceptedAlgorithms |#HostbasedAcceptedAlgorithms |g' -i etc/ssh/sshd_config
+
+sed 's|^Subsystem[ \t]*sftp|#&|g' -i etc/ssh/sshd_config
+sed '/^#Subsystem.*sftp/aSubsystem\tsftp\tinternal-sftp' -i etc/ssh/sshd_config
 sleep 1
+cp -pf etc/ssh/sshd_config etc/ssh/sshd_config.default
+
 ############################################################################
 # Generating hardening options
 rm -f etc/ssh/ssh-hardening-options.txt
 
+# Ciphers
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "Ciphers $(./usr/bin/ssh -Q cipher | grep -iE '256.*gcm|gcm.*256|chacha' | paste -sd','),$(./usr/bin/ssh -Q cipher | grep -ivE 'gcm|chacha|cbc' | grep '256' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "Ciphers $(./usr/bin/ssh -Q cipher | grep -iE '256.*gcm|gcm.*256' | paste -sd','),$(./usr/bin/ssh -Q cipher | grep -i ctr | grep '256' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q Ciphers | awk 'BEGIN{printf "Ciphers "} /^aes256-gcm/ {a[$0]=1} /^chacha20-poly1305/ {b[$0]=1} /^aes256-ctr$/ {c[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# MACs
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-echo "MACs $(./usr/bin/ssh -Q mac | grep -i 'hmac-sha[23]' | grep -E '256|512' | grep '[0-9]$' | sort -r | paste -sd','),$(./usr/bin/ssh -Q mac | grep -i 'hmac-sha[23]' | grep -E '256|512' | grep '\@' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q MACs | awk 'BEGIN{printf "MACs "} /^hmac-sha2-/ {a[$0]=1} END{for(n=512;n>=256;n-=128) for(i in a) if(i~("-" n "-etm@")) s=s (s?",":"") i; for(n=512;n>=256;n-=128) for(i in a) if(i~("-" n "$")) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# KexAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "KexAlgorithms $(./usr/bin/ssh -Q kex | grep -iE '25519|448' | grep -iv '\@' | sort -r | paste -sd','),$(./usr/bin/ssh -Q kex | grep -i 'ecdh-sha[23]-nistp5' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "KexAlgorithms $(./usr/bin/ssh -Q kex | grep -iE '25519|448' | grep -iv '\@' | sort -r | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} /curve25519/ && !/@/ {d[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; for(i in d) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
+# PubkeyAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "PubkeyAcceptedAlgorithms $(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q PubkeyAcceptedAlgorithms | awk 'BEGIN{printf "PubkeyAcceptedAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
 
+# HostKeyAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "HostKeyAlgorithms $(./usr/bin/ssh -Q HostKeyAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q HostKeyAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q HostKeyAlgorithms | awk 'BEGIN{printf "HostKeyAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
 
+# HostbasedAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-#echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448|sha[23].*nistp521' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-#echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep '\@' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
-echo "HostbasedAcceptedAlgorithms $(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -iE 'ed25519|ed448' | grep -v '\@' | grep -iv '\-cert' | paste -sd','),$(./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | grep -i 'rsa-' | grep -i 'sha[23]-512' | grep -v '\@' | grep -iv '\-cert' | paste -sd',')" >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q HostbasedAcceptedAlgorithms | awk 'BEGIN{printf "HostbasedAcceptedAlgorithms "} /^ssh-mldsa/ && !/-cert$/ {a[$0]=1} /^rsa-sha2-512$/{r=1} END{for(i in a) if(i~/^ssh-mldsa87/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa65/) printf "%s,",i; for(i in a) if(i~/^ssh-mldsa44/) printf "%s,",i; if(r) printf "rsa-sha2-512"; print ""}' >> etc/ssh/ssh-hardening-options.txt
+
 ############################################################################
 
 sleep 1
@@ -464,11 +528,7 @@ awk '$5 >= 3071' etc/ssh/moduli.orig > etc/ssh/moduli
 sleep 1
 rm -f etc/ssh/moduli.orig
 chmod 0644 etc/ssh/moduli
-sed 's|^Subsystem[ \t]*sftp|#&|g' -i etc/ssh/sshd_config
-sleep 1
-sed '/^#Subsystem.*sftp/aSubsystem\tsftp\tinternal-sftp' -i etc/ssh/sshd_config
-sleep 1
-cp -pf etc/ssh/sshd_config etc/ssh/sshd_config.default
+
 ln -svf ssh usr/bin/slogin
 find -L usr/share/man/ -type l -exec rm -f '{}' \;
 find usr/share/man/ -type f -iname '*.[1-9]' -exec gzip -f -9 '{}' \;
@@ -591,11 +651,13 @@ sleep 1
 install -m 0711 -d /var/empty/sshd
 
 rm -fr /etc/ssh/ssh_host_*
+
 /usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f /etc/ssh/ssh_host_rsa_key -N "" -C ""
-#/usr/bin/ssh-keygen -q -a 200 -t dsa -E sha512 -f /etc/ssh/ssh_host_dsa_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f /etc/ssh/ssh_host_ecdsa_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f /etc/ssh/ssh_host_ed25519_key -N "" -C ""
 /usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f /etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+/usr/bin/ssh-keygen -q -a 200 -t mldsa87-p384 -E sha512 -f /etc/ssh/ssh_host_mldsa87_p384_key -N "" -C ""
+
 rm -fr /lib/systemd/system/ssh.service
 rm -fr /lib/systemd/system/sshd.service
 rm -fr /lib/systemd/system/ssh*.service
@@ -609,20 +671,23 @@ sleep 1
 /bin/systemctl daemon-reload >/dev/null 2>&1 || : 
 ' > etc/ssh/.install.txt
 
-usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f etc/ssh/ssh_host_rsa_key -N "" -C ""
-#usr/bin/ssh-keygen -q -a 200 -t dsa -E sha512 -f etc/ssh/ssh_host_dsa_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f etc/ssh/ssh_host_ecdsa_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f etc/ssh/ssh_host_ed25519_key -N "" -C ""
-usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t rsa -b 5120 -E sha512 -f etc/ssh/ssh_host_rsa_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t ecdsa -b 521 -E sha512 -f etc/ssh/ssh_host_ecdsa_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t ed25519 -E sha512 -f etc/ssh/ssh_host_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t mldsa44-ed25519 -E sha512 -f etc/ssh/ssh_host_mldsa44_ed25519_key -N "" -C ""
+./usr/bin/ssh-keygen -q -a 200 -t mldsa87-p384 -E sha512 -f etc/ssh/ssh_host_mldsa87_p384_key -N "" -C ""
 
 if [[ -d usr/sbin ]]; then
-    find usr/sbin/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\):[  ]*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --add-rpath '$ORIGIN/../lib/x86_64-linux-gnu/openssh/private' '{}'
+    find usr/sbin/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\):[  ]*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --force-rpath --add-rpath '$ORIGIN/../lib/x86_64-linux-gnu/openssh/private' '{}'
 fi
 if [[ -d usr/bin ]]; then
-    find usr/bin/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\):[  ]*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --add-rpath '$ORIGIN/../lib/x86_64-linux-gnu/openssh/private' '{}'
+    find usr/bin/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\):[  ]*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --force-rpath --add-rpath '$ORIGIN/../lib/x86_64-linux-gnu/openssh/private' '{}'
 fi
 if [[ -d usr/lib/openssh ]]; then
-    find usr/lib/openssh/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\): .*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --add-rpath '$ORIGIN/../../lib/x86_64-linux-gnu/openssh/private' '{}'
+    find usr/lib/openssh/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\): .*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --force-rpath --add-rpath '$ORIGIN/../../lib/x86_64-linux-gnu/openssh/private' '{}'
+fi
+if [[ -d usr/libexec/openssh ]]; then
+    find usr/libexec/openssh/ -type f -exec file '{}' \; | sed -n -e 's/^\(.*\): .*ELF.*, .*stripped.*/\1/p' | xargs --no-run-if-empty -I '{}' patchelf --force-rpath --add-rpath '$ORIGIN/../../lib/x86_64-linux-gnu/openssh/private' '{}'
 fi
 
 rm -fr var/run
