@@ -475,7 +475,7 @@ echo '#' >> etc/ssh/ssh-hardening-options.txt
 
 # KexAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} /curve25519/ && !/@/ {d[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; for(i in d) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
 # PubkeyAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
