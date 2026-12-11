@@ -190,8 +190,10 @@ _build_libedit() {
     sleep 1
     rm -f libedit-*.tar*
     cd libedit-*
+    # Fix unused direct shared library dependencies.
     sed -i "s/lncurses/ltinfo/" configure
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    #LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"; export LDFLAGS
     ./configure \
     --build=x86_64-linux-gnu \
     --host=x86_64-linux-gnu \
@@ -199,7 +201,7 @@ _build_libedit() {
     --libdir=/usr/lib64 \
     --includedir=/usr/include \
     --sysconfdir=/etc \
-    --enable-shared --enable-static \
+    --enable-shared --disable-static \
     --enable-widec
     sleep 1
     make -j$(nproc --all) all
@@ -324,7 +326,7 @@ _build_fido2() {
     sleep 1
     rm -f libfido*.tar*
     cd "libfido2-${_libfido2_ver}"
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,-rpath,\$ORIGIN'; export LDFLAGS
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$ORIGIN'; export LDFLAGS
     cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE:STRING='Debug' \
     -DCMAKE_INSTALL_SO_NO_EXE=0 -DUSE_PCSC=ON \
     -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64
