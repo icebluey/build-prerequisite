@@ -308,7 +308,7 @@ _build_openssl41() {
     --prefix=/usr \
     --libdir=/usr/lib/x86_64-linux-gnu \
     --openssldir=/etc/ssl \
-    enable-zlib enable-zstd enable-brotli \
+    enable-zlib no-zstd no-brotli \
     enable-argon2 enable-tls1_3 threads \
     enable-camellia enable-seed \
     enable-rfc3779 enable-sctp enable-cms \
@@ -357,7 +357,7 @@ _install_fido2 () {
     sleep 1
     rm -f libfido*.tar*
     cd "libfido2-${_libfido2_ver}"
-    LDFLAGS='' ; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,-rpath,\$ORIGIN' ; export LDFLAGS
+    LDFLAGS='' ; LDFLAGS='-Wl,-z,relro -Wl,--as-needed -Wl,-z,now -Wl,--disable-new-dtags -Wl,-rpath,\$ORIGIN' ; export LDFLAGS
     cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE:STRING='Debug' \
     -DCMAKE_INSTALL_SO_NO_EXE=0 -DUSE_PCSC=ON \
     -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu
@@ -383,8 +383,8 @@ _install_fido2 () {
 
 rm -fr /usr/lib/x86_64-linux-gnu/openssh/private
 _build_zlib
-_build_brotli
-_build_zstd
+#_build_brotli
+#_build_zstd
 _build_openssl41
 _install_fido2
 
@@ -504,7 +504,7 @@ echo '#' >> etc/ssh/ssh-hardening-options.txt
 
 # KexAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
-./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} /curve25519/ && !/@/ {d[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; for(i in d) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
+./usr/bin/ssh -Q KexAlgorithms | awk 'BEGIN{printf "KexAlgorithms "} /mlkem768x/ && !/@/ {a[$0]=1} /mlkem768nistp/ && !/@/ {b[$0]=1} /sntrup/ && !/@/ {c[$0]=1} END{for(i in a) s=s (s?",":"") i; for(i in b) s=s (s?",":"") i; for(i in c) s=s (s?",":"") i; print s}' >> etc/ssh/ssh-hardening-options.txt
 
 # PubkeyAcceptedAlgorithms
 echo '#' >> etc/ssh/ssh-hardening-options.txt
